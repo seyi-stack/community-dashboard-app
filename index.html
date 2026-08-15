@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Media &amp; Creative Arts Community</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{--black:#111;--red:#D62828;--white:#fff;--muted:#8b8b8b}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--black);
+    font:15px/1.5 Arial,Helvetica,sans-serif;color:var(--white);
+    -webkit-tap-highlight-color:rgba(214,40,40,.15)}
+  #app{position:fixed;inset:0;border:0;width:100%;height:100%;background:#F7F7F7}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;padding:26px;text-align:center;gap:14px}
+  .screen[hidden]{display:none}
+  h1{font-size:19px;margin:0}
+  p{margin:0;color:var(--muted);font-size:14px;max-width:34ch}
+  input{width:100%;max-width:420px;padding:12px 14px;border-radius:10px;border:1px solid #333;
+    background:#1b1b1b;color:var(--white);font:inherit;font-size:14px}
+  .btn{appearance:none;font:inherit;font-size:14px;font-weight:bold;padding:12px 20px;
+    border-radius:10px;border:1px solid var(--red);background:var(--red);color:var(--white);
+    cursor:pointer;text-decoration:none;display:inline-block}
+  .btn.ghost{background:transparent;border-color:#444;color:var(--white)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .spin{width:26px;height:26px;border:3px solid #333;border-top-color:var(--red);
+    border-radius:50%;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .rule{width:44px;height:4px;background:var(--red);border-radius:2px}
+  small{color:#666;font-size:12px}
+</style>
+</head>
+<body>
+
+<!-- 1. asks for the web app URL the first time only -->
+<div class="screen" id="setup" hidden>
+  <div class="rule"></div>
+  <h1>Media &amp; Creative Arts Community</h1>
+  <p>Paste the dashboard web app link. It ends in <b>/exec</b>. You only do this once.</p>
+  <input id="url" type="url" inputmode="url" autocomplete="off"
+         placeholder="https://script.google.com/macros/s/…/exec">
+  <div class="row">
+    <button class="btn" id="save">Save and open</button>
+  </div>
+  <small id="err"></small>
+</div>
+
+<!-- 2. shown while the dashboard loads -->
+<div class="screen" id="loading">
+  <div class="spin"></div>
+  <p>Loading your dashboard…</p>
+</div>
+
+<!-- 3. shown if the frame will not load (usually a signed-out Google session) -->
+<div class="screen" id="fail" hidden>
+  <div class="rule"></div>
+  <h1>Can’t load the dashboard</h1>
+  <p>This usually means you need to sign in to Google again. Google will not show its
+     sign-in page inside an app frame, so open it in the browser once, then come back.</p>
+  <div class="row">
+    <a class="btn" id="openBrowser" target="_blank" rel="noopener">Open in browser</a>
+    <button class="btn ghost" id="retry">Try again</button>
+  </div>
+  <div class="row"><button class="btn ghost" id="reset">Change link</button></div>
+</div>
+
+<iframe id="app" hidden title="Community dashboard"
+        allow="clipboard-write"></iframe>
+
+<script>
+(function () {
+  var KEY = 'dashboardUrl';
+  var $ = function (id) { return document.getElementById(id); };
+  var frame = $('app');
+  var loadedOk = false;
+
+  function show(which) {
+    ['setup', 'loading', 'fail'].forEach(function (s) { $(s).hidden = (s !== which); });
+    frame.hidden = (which !== null);
+  }
+
+  function valid(u) {
+    return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(u.trim());
+  }
+
+  function open(url) {
+    show('loading');
+    $('openBrowser').href = url;
+    loadedOk = false;
+    frame.src = url;
+    // The frame cannot report a Google auth redirect, so fall back on a timeout.
+    setTimeout(function () { if (!loadedOk) { show('fail'); } }, 12000);
+  }
+
+  frame.addEventListener('load', function () {
+    loadedOk = true;
+    show(null);
+  });
+
+  $('save').addEventListener('click', function () {
+    var u = $('url').value.trim();
+    if (!valid(u)) {
+      $('err').textContent = 'That does not look like a /exec web app link.';
+      return;
+    }
+    localStorage.setItem(KEY, u);
+    open(u);
+  });
+
+  $('retry').addEventListener('click', function () {
+    var u = localStorage.getItem(KEY);
+    if (u) { open(u); }
+  });
+
+  $('reset').addEventListener('click', function () {
+    localStorage.removeItem(KEY);
+    $('url').value = '';
+    show('setup');
+  });
+
+  var saved = localStorage.getItem(KEY);
+  if (saved) { open(saved); } else { show('setup'); }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function () { /* offline shell is optional */ });
+  }
+})();
+</script>
+</body>
+</html>
