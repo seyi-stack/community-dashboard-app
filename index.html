@@ -125,8 +125,15 @@
   var saved = localStorage.getItem(KEY);
   if (saved) { open(saved); } else { show('setup'); }
 
+  // The service worker only adds the offline shell — installability comes from
+  // the manifest — so a failure here must never block the app. It is logged
+  // rather than swallowed, so it can be diagnosed from remote debugging.
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(function () { /* offline shell is optional */ });
+    navigator.serviceWorker.register('sw.js').then(function (r) {
+      console.log('[shell] service worker registered, scope:', r.scope);
+    }).catch(function (e) {
+      console.warn('[shell] service worker did not register (app still works):', e);
+    });
   }
 })();
 </script>
