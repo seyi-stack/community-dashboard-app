@@ -40,9 +40,10 @@
 <div class="screen" id="setup" hidden>
   <div class="rule"></div>
   <h1>Media &amp; Creative Arts Community</h1>
-  <p>Paste the dashboard web app link. It ends in <b>/exec</b>. You only do this once.</p>
+  <p>Paste the dashboard web app link. It contains <b>/exec</b>, and may end with
+     a <b>?k=</b> key if sharing is switched on. You only do this once.</p>
   <input id="url" type="url" inputmode="url" autocomplete="off"
-         placeholder="https://script.google.com/macros/s/…/exec">
+         placeholder="https://script.google.com/macros/s/…/exec?k=…">
   <div class="row">
     <button class="btn" id="save">Save and open</button>
   </div>
@@ -83,8 +84,33 @@
     frame.hidden = (which !== null);
   }
 
+  // Apps Script wraps long lines in its log, so a link copied from there often
+  // arrives with a newline through the middle of it. Strip ALL whitespace, not
+  // just the ends - a trim would leave the break in place and the URL broken.
+  function clean(u) {
+    return String(u || '').replace(/\s+/g, '');
+  }
+
   function valid(u) {
-    return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(u.trim());
+    return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec(\?.*)?$/.test(clean(u));
+  }
+
+  // Says what is actually wrong, rather than the same line for every failure.
+  function why(u) {
+    var v = clean(u);
+    if (!v) { return 'Paste the link first.'; }
+    if (v.indexOf('script.google.com') === -1) {
+      return 'That is not a script.google.com link. Copy it from the Apps Script ' +
+             'editor, or from Sharing status on the dashboard.';
+    }
+    if (v.indexOf('/exec') === -1) {
+      return v.indexOf('/dev') !== -1
+        ? 'That is the /dev link, which only works for you while the editor is open. ' +
+          'Use the /exec one from Deploy.'
+        : 'The link is missing /exec, so it looks like it was cut short. Copy the ' +
+          'whole line - the log wraps it, so select right to the end.';
+    }
+    return 'That does not look like a /exec web app link.';
   }
 
   function open(url) {
@@ -102,11 +128,14 @@
   });
 
   $('save').addEventListener('click', function () {
-    var u = $('url').value.trim();
+    var u = clean($('url').value);
     if (!valid(u)) {
-      $('err').textContent = 'That does not look like a /exec web app link.';
+      $('err').textContent = why(u);
       return;
     }
+    // Store the cleaned value, so a stray line break cannot be saved and then
+    // fail silently on every later launch.
+    $('url').value = u;
     localStorage.setItem(KEY, u);
     open(u);
   });
